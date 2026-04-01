@@ -1,7 +1,9 @@
 import data_loader
 from context import Context
-from startegy import Strategy
+from strategy import Strategy
 import numpy as np
+import pandas as pd
+import quantstats as qs
 
 def run_test(csv_path):
     loader = data_loader.DataLoader(csv_path) #spúštanie načítania dat
@@ -12,6 +14,7 @@ def run_test(csv_path):
 
     equity_curve = [] #pre portfólio -> value v čase
     returns = [] # percentualne zmeny
+    dates = [] #časové body
 
     print("=== SIMULATION START ===")
 
@@ -30,7 +33,9 @@ def run_test(csv_path):
 
         # výpočet portfólia
         equity = context.PortfolioValue()
+        
         equity_curve.append(equity) #ukladanie hodnoty portfólia do krivky
+        dates.append(current_time) #ukladanie času
 
         # výpočet returnu
         if i > 0:
@@ -42,28 +47,24 @@ def run_test(csv_path):
 
     print("=== SIMULATION END ===")
 
-
-    # Výpočet winrate
-    """
-    wins = 0
-    total_trades = 0
-    i = 0
-    while i < len(context.trades) - 1:
-        if context.trades[i]['type'] == 'BUY' and context.trades[i+1]['type'] == 'SELL':
-            buy_price = context.trades[i]['price']
-            sell_price = context.trades[i+1]['price']
-            if sell_price > buy_price:
-                wins += 1
-            total_trades += 1
-            i += 2
-        else:
-            i += 1
-
-    if total_trades > 0:
-        winrate = (wins / total_trades) * 100
-    else:
-        winrate = 0
-    """
+    
+    # 1. Vytvorenie Pandas Series z hodnôt portfólia s dátumovým indexom
+    equity_series = pd.Series(equity_curve, index=dates)
+    
+    # 2. Výpočet denných percentuálnych zmien (returns) a odstránenie prázdnych hodnôt (NaN na začiatku)
+    returns = equity_series.pct_change().dropna()
+    
+    print("\n=== METRICS ===")
+    
+    # Zabezpečí, že výstup sa zobrazí správne v konzole
+    qs.extend_pandas()
+    
+    # Vypíše kompletný textový report priamo do konzoly (Sharpe, Sortino, Winrate, Volatilita, atď.)
+    qs.reports.metrics(returns, mode='basic') # 'full' pre ešte viac detailov 
+    
+    # html
+    report_filename = 'strategy_report.html'
+    qs.reports.html(returns, output=report_filename, title='SMA Strategy Backtest')
 
 
     total_return = (equity_curve[-1] / equity_curve[0] - 1) * 100 #celkový zisk v percentách

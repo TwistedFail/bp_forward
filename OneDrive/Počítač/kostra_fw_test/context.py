@@ -1,7 +1,7 @@
 class Context:
     def __init__(self, initial_cash):  
         self.cash = initial_cash    # počiatočný kapitál
-        self.position = 0           # počet držených akcií na začiatku
+        self.position = 0           # počet držaných akcií na začiatku
         self.current_price = 0      # aktuálna cena akcie
         self.history = []           # záznam cien
         self.trades = []            # záznam obchodov
