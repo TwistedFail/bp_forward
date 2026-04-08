@@ -3,6 +3,7 @@
     "csv_file": "HistoricalData.csv",
     "strategy_file": "strategy.py",
     "fee_rate": 0.001,
+    "slippage_rate": 0.0005,
     "start_date": null,
     "end_date": null
 }

@@ -17,6 +17,7 @@ def load_config(config_file="config.json"):
         "csv_file": "HistoricalData.csv",
         "strategy_file": "strategy.py",
         "fee_rate": 0.001,
+        "slippage_rate": 0.0005,
         "start_date": None,  
         "end_date": None     
     }
@@ -35,7 +36,7 @@ def load_config(config_file="config.json"):
             
     return defaults
 
-def run_test(csv_path, initial_cash, strategy_file, fee_rate,start_date=None, end_date=None):
+def run_test(csv_path, initial_cash, strategy_file, fee_rate,start_date=None, end_date=None, slippage_rate=0.0005):
     # Načítavanie dát zo súboru CSV
     print(f"\nNačítavam dáta zo súboru {csv_path}...")
     
@@ -64,8 +65,8 @@ def run_test(csv_path, initial_cash, strategy_file, fee_rate,start_date=None, en
         return
     
     # Inicializácia kontextu aj s poplatkom (fee_rate)
-    print(f"Počiatočný kapitál: {initial_cash}$ | Poplatok: {fee_rate*100}%")
-    context = Context(initial_cash=initial_cash, fee_rate=fee_rate)
+    print(f"Počiatočný kapitál: {initial_cash}$ | Poplatok: {fee_rate*100}% | Sklz: {slippage_rate*100}%")
+    context = Context(initial_cash=initial_cash, fee_rate=fee_rate, slippage_rate=slippage_rate)
 
     equity_curve = [] #pre portfólio -> value v čase
     dates = [] #časové body
@@ -169,6 +170,8 @@ def main():
     parser.add_argument('--fee', type=float, help='Poplatok za obchod v desatinnom tvare (napr. 0.001 pre 0.1%)')
     parser.add_argument('--start', type=str, help='Začiatok testu vo formáte YYYY-MM-DD (napr. 2020-01-01)')
     parser.add_argument('--end', type=str, help='Koniec testu vo formáte YYYY-MM-DD (napr. 2022-12-31)')
+    parser.add_argument('--slippage', type=float, help='Sklz ceny v desatinnom tvare (napr. 0.0005)')
+    
 
     args = parser.parse_args()
 
@@ -179,13 +182,14 @@ def main():
     final_fee = args.fee if args.fee is not None else config["fee_rate"]
     final_start = args.start if args.start is not None else config.get("start_date")
     final_end = args.end if args.end is not None else config.get("end_date")
+    final_slippage = args.slippage if args.slippage is not None else config.get("slippage_rate", 0.0005)
 
     # Ošetrenie prípony pre stratégiu (ak ju používateľ zabudne napísať)
     if not final_strategy.endswith(".py"):
         final_strategy += ".py"
 
     # Spustenie testu s finálnymi parametrami
-    run_test(final_data, final_cash, final_strategy, final_fee,final_start, final_end)
+    run_test(final_data, final_cash, final_strategy, final_fee,final_start, final_end,final_slippage)
 
 if __name__ == "__main__":
     main()
