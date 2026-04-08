@@ -3,13 +3,13 @@ from decimal import Decimal, getcontext
 getcontext().prec = 15 # nastavenie presnosti na 15 desatinných miest 
 
 class Context:
-    def __init__(self, initial_cash):  
+    def __init__(self, initial_cash,fee_rate=0.001):  
         self.cash = Decimal(str(initial_cash))  # počiatočný kapitál
         self.position = Decimal('0')            # počet držaných akcií na začiatku
         self.current_price = Decimal('0')       # aktuálna cena akcie
         self.history = []                       # záznam cien
         self.trades = []                        # záznam obchodov
-        self.fee_rate = Decimal('0.001')        # poplatok za obchod
+        self.fee_rate = Decimal(str(fee_rate))   # poplatok za obchod
         
     @property
     def current_price(self):

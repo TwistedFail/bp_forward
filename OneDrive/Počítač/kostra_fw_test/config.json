@@ -1,0 +1,8 @@
+{
+    "initial_cash": 10000,
+    "csv_file": "HistoricalData.csv",
+    "strategy_file": "strategy.py",
+    "fee_rate": 0.001,
+    "start_date": null,
+    "end_date": null
+}

@@ -1,19 +1,60 @@
 import data_loader
 from context import Context
 from strategy_loader import StrategyLoader
+
 import numpy as np
 import pandas as pd
 import quantstats as qs
+import json
 import os
+import argparse
 
-def run_test(csv_path, initial_cash, strategy_file):
+#Načítanie konfiguračného súboru
+def load_config(config_file="config.json"):
+    #predvolený
+    defaults = {
+        "initial_cash": 10000,
+        "csv_file": "HistoricalData.csv",
+        "strategy_file": "strategy.py",
+        "fee_rate": 0.001,
+        "start_date": None,  
+        "end_date": None     
+    }
+    
+    if os.path.exists(config_file):
+        with open(config_file, "r") as f:
+            try:
+                user_config = json.load(f)
+                defaults.update(user_config) # Aktualizuje predvolené hodnoty tými zo súboru
+            except json.JSONDecodeError:
+                print(f"[VAROVANIE] Súbor {config_file} je poškodený. Použijú sa predvolené hodnoty.")
+    else:
+        # Ak súbor neexistuje, pre istotu ho vytvoríme
+        with open(config_file, "w") as f:
+            json.dump(defaults, f, indent=4)
+            
+    return defaults
+
+def run_test(csv_path, initial_cash, strategy_file, fee_rate,start_date=None, end_date=None):
     # Načítavanie dát zo súboru CSV
     print(f"\nNačítavam dáta zo súboru {csv_path}...")
+    
     try:
         loader = data_loader.DataLoader(csv_path) 
         data = loader.get_data()
     except FileNotFoundError:
         print(f"[CHYBA] Súbor '{csv_path}' nebol nájdený.")
+        return
+    
+    if start_date is not None:
+        data = data[data["datetime"] >= pd.to_datetime(start_date)]
+    if end_date is not None:
+        data = data[data["datetime"] <= pd.to_datetime(end_date)]
+        
+    # Reset indexov je nutný po filtrovaní
+    data = data.reset_index(drop=True)
+    if data.empty:
+        print("[CHYBA] Zvolené časové okno neobsahuje žiadne dáta. Skontrolujte dátumy.")
         return
     
     print(f"Načítavam stratégiu zo súboru '{strategy_file}'...")
@@ -22,7 +63,9 @@ def run_test(csv_path, initial_cash, strategy_file):
     if strategy is None:
         return
     
-    context = Context(initial_cash=initial_cash)
+    # Inicializácia kontextu aj s poplatkom (fee_rate)
+    print(f"Počiatočný kapitál: {initial_cash}$ | Poplatok: {fee_rate*100}%")
+    context = Context(initial_cash=initial_cash, fee_rate=fee_rate)
 
     equity_curve = [] #pre portfólio -> value v čase
     dates = [] #časové body
@@ -76,7 +119,6 @@ def run_test(csv_path, initial_cash, strategy_file):
     print(f"\n[INFO] Detailný HTML report bol uložený do súboru: {report_filename}")
     """
 
-
     total_return = (equity_curve[-1] / equity_curve[0] - 1) * 100 #celkový zisk v percentách
 
     # Sharpe ratio (zjednodušený)
@@ -113,54 +155,37 @@ def run_test(csv_path, initial_cash, strategy_file):
     return equity_curve
 
 
-def main_menu():
-    print("========================================")
-    print("          FORWARD TESTING APP           ")
-    print("========================================")
+def main():
+    # načitanie z config.json
+    config = load_config()
+
+    # Nastavenie parsera pre argumenty príkazového riadku
+    parser = argparse.ArgumentParser(description="Forward Testing Framework pre algoritmické obchodovanie.")
     
-    # Predvolené hodnoty
-    cash = 10000
-    csv_file = "HistoricalData.csv"
-    strategy_file = "strategy.py"
-    
-    while True:
-        print("\n--- HLAVNÉ MENU ---")
-        print(f"1. Spustiť test")
-        print(f"   (Dáta: '{csv_file}' | Stratégia: '{strategy_file}' | Kapitál: {cash}$)")
-        print("2. Nastaviť počiatočný kapitál")
-        print("3. Zmeniť dátový CSV súbor")
-        print("4. Zmeniť súbor so stratégiou (.py)")
-        print("5. Ukončiť aplikáciu")
-        
-        choice = input("\nVyberte možnosť (1-5): ")            
-        
-        if choice == '1':
-            run_test(csv_file, cash, strategy_file)
-        elif choice == '2':
-            new_cash = input("Zadajte nový počiatočný kapitál (napr. 5000): ")
-            if new_cash.isdigit():
-                cash = int(new_cash)
-                print(f"[OK] Kapitál nastavený na {cash}$.\n")
-            else:
-                print("[CHYBA] Prosím zadajte platné celé číslo.\n")
-        elif choice == '3':
-            new_file = input("Zadajte názov CSV súboru (napr. data.csv): ")
-            if new_file.strip() != "":
-                csv_file = new_file.strip()
-                print(f"[OK] Súbor nastavený na '{csv_file}'.\n")
-        elif choice == '4':
-            new_strat = input("Zadajte názov Python súboru so stratégiou (napr. moja_strategia.py): ")
-            if new_strat.strip() != "":
-                strategy_file = new_strat.strip()
-                # Pridanie prípony .py ak ju používateľ zabudol zadať
-                if not strategy_file.endswith(".py"):
-                    strategy_file += ".py"
-                print(f"[OK] Stratégia nastavená na '{strategy_file}'.\n")
-        elif choice == '5':
-            print("Ukončujem aplikáciu. Dovidenia!")
-            break
-        else:
-            print("[CHYBA] Neplatná voľba, skúste to znova.\n")
+    # Príprava základných prepínačov (ďalšie môžeme pridávať sem)
+    parser.add_argument('--cash', type=float, help='Počiatočný kapitál (napr. 10000)')
+    parser.add_argument('--data', type=str, help='Cesta k CSV súboru s dátami')
+    parser.add_argument('--strategy', type=str, help='Názov Python súboru so stratégiou')
+    parser.add_argument('--fee', type=float, help='Poplatok za obchod v desatinnom tvare (napr. 0.001 pre 0.1%)')
+    parser.add_argument('--start', type=str, help='Začiatok testu vo formáte YYYY-MM-DD (napr. 2020-01-01)')
+    parser.add_argument('--end', type=str, help='Koniec testu vo formáte YYYY-MM-DD (napr. 2022-12-31)')
+
+    args = parser.parse_args()
+
+    # Zlúčenie hodnôt z configu a z terminálu (terminál má prednosť)
+    final_cash = args.cash if args.cash is not None else config["initial_cash"]
+    final_data = args.data if args.data is not None else config["csv_file"]
+    final_strategy = args.strategy if args.strategy is not None else config["strategy_file"]
+    final_fee = args.fee if args.fee is not None else config["fee_rate"]
+    final_start = args.start if args.start is not None else config.get("start_date")
+    final_end = args.end if args.end is not None else config.get("end_date")
+
+    # Ošetrenie prípony pre stratégiu (ak ju používateľ zabudne napísať)
+    if not final_strategy.endswith(".py"):
+        final_strategy += ".py"
+
+    # Spustenie testu s finálnymi parametrami
+    run_test(final_data, final_cash, final_strategy, final_fee,final_start, final_end)
 
 if __name__ == "__main__":
-    main_menu()
+    main()
